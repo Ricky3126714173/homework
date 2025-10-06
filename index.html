@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PSI Real-time Data</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#1E40AF',
+                        secondary: '#3B82F6',
+                        neutral: '#F3F4F6',
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .table-shadow {
+                box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            }
+            .header-gradient {
+                background: linear-gradient(135deg, #1E40AF 0%, #3B82F6 100%);
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 font-sans">
+    <header class="header-gradient text-white p-6">
+        <div class="container mx-auto">
+            <h1 class="text-3xl md:text-4xl font-bold flex items-center">
+                <i class="fa fa-leaf mr-3"></i>PSI Real-time Data Dashboard
+            </h1>
+            <p class="mt-2 text-blue-100">Air quality readings from data.gov.sg API</p>
+        </div>
+    </header>
+
+    <main class="container mx-auto p-4 md:p-6">
+        <div class="mt-6 mb-4 flex justify-between items-center">
+            <div>
+                <h2 class="text-2xl font-semibold text-gray-800">PSI Readings</h2>
+                <p class="text-gray-600" id="last-updated">Loading data...</p>
+            </div>
+            <button id="refresh-btn" class="bg-secondary hover:bg-primary text-white px-4 py-2 rounded-lg transition duration-300 flex items-center">
+                <i class="fa fa-refresh mr-2"></i>Refresh
+            </button>
+        </div>
+
+        <div class="bg-white rounded-lg table-shadow overflow-hidden">
+            <div id="loading-indicator" class="p-10 text-center">
+                <i class="fa fa-circle-o-notch fa-spin text-3xl text-secondary mb-3"></i>
+                <p>Fetching data from API...</p>
+            </div>
+
+            <div id="error-message" class="p-10 text-center hidden">
+                <i class="fa fa-exclamation-triangle text-yellow-500 text-3xl mb-3"></i>
+                <p class="text-red-600">Failed to load data. Please try again later.</p>
+            </div>
+
+            <table id="psi-table" class="w-full hidden">
+                <thead>
+                    <tr class="bg-gray-100">
+                        <th class="px-6 py-3 text-left text-sm font-semibold text-gray-700 uppercase tracking-wider">Reading Type</th>
+                        <th class="px-6 py-3 text-left text-sm font-semibold text-gray-700 uppercase tracking-wider">National</th>
+                        <th class="px-6 py-3 text-left text-sm font-semibold text-gray-700 uppercase tracking-wider">Central</th>
+                        <th class="px-6 py-3 text-left text-sm font-semibold text-gray-700 uppercase tracking-wider">East</th>
+                        <th class="px-6 py-3 text-left text-sm font-semibold text-gray-700 uppercase tracking-wider">West</th>
+                        <th class="px-6 py-3 text-left text-sm font-semibold text-gray-700 uppercase tracking-wider">North</th>
+                        <th class="px-6 py-3 text-left text-sm font-semibold text-gray-700 uppercase tracking-wider">South</th>
+                    </tr>
+                </thead>
+                <tbody id="psi-table-body" class="divide-y divide-gray-200">
+                    <!-- Table data will be inserted here by JavaScript -->
+                </tbody>
+            </table>
+        </div>
+
+        <div class="mt-8 bg-neutral p-6 rounded-lg">
+            <h3 class="text-xl font-semibold text-gray-800 mb-3">About PSI Readings</h3>
+            <p class="text-gray-700 mb-2">PSI (Pollutant Standards Index) is a measurement of air quality in Singapore.</p>
+            <p class="text-gray-700">Data is sourced from <a href="https://data.gov.sg" class="text-primary hover:underline" target="_blank">data.gov.sg</a> API and updated regularly.</p>
+        </div>
+    </main>
+
+    <footer class="bg-gray-800 text-white mt-10 py-6">
+        <div class="container mx-auto px-4 text-center">
+            <p>&copy; 2023 PSI Dashboard. All rights reserved.</p>
+        </div>
+    </footer>
+
+    <script>
+        // List of all required readings in order
+        const readingsList = [
+            'o3_sub_index',
+            'pm10_twenty_four_hourly',
+            'pm25_twenty_four_hourly',
+            'co_sub_index',
+            'pm10_sub_index',
+            'so2_sub_index',
+            'co_eight_hour_max',
+            'no2_one_hour_max',
+            'so2_twenty_four_hourly',
+            'o3_eight_hour_max',
+            'pm25_sub_index',
+            'psi_twenty_four_hourly'
+        ];
+
+        // Function to fetch PSI data from API
+        async function fetchPSIData() {
+            // Show loading indicator
+            document.getElementById('loading-indicator').classList.remove('hidden');
+            document.getElementById('psi-table').classList.add('hidden');
+            document.getElementById('error-message').classList.add('hidden');
+
+            try {
+                const response = await fetch('https://api.data.gov.sg/v1/environment/psi');
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP error! Status: ${response.status}`);
+                }
+
+                const data = await response.json();
+                
+                // Process and display the data
+                displayPSIData(data);
+                
+                // Update last updated time
+                const lastUpdated = new Date().toLocaleString();
+                document.getElementById('last-updated').textContent = `Last updated: ${lastUpdated}`;
+
+            } catch (error) {
+                console.error('Error fetching PSI data:', error);
+                // Show error message
+                document.getElementById('loading-indicator').classList.add('hidden');
+                document.getElementById('error-message').classList.remove('hidden');
+            }
+        }
+
+        // Function to display PSI data in table
+        function displayPSIData(data) {
+            // Get the latest reading (first item in the items array)
+            const latestReading = data.items[0];
+            const readings = latestReading.readings;
+            
+            const tableBody = document.getElementById('psi-table-body');
+            tableBody.innerHTML = ''; // Clear existing content
+            
+            // Iterate through each reading type and create table rows
+            readingsList.forEach(readingType => {
+                const readingData = readings[readingType];
+                
+                // Create a new row
+                const row = document.createElement('tr');
+                row.className = 'hover:bg-gray-50 transition duration-150';
+                
+                // Format the reading type for display (e.g., "o3_sub_index" becomes "O3 Sub Index")
+                const formattedType = readingType.replace(/_/g, ' ')
+                    .split(' ')
+                    .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+                    .join(' ');
+                
+                // Create cells for the row
+                row.innerHTML = `
+                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">${formattedType}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${readingData.national}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${readingData.central}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${readingData.east}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${readingData.west}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${readingData.north}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${readingData.south}</td>
+                `;
+                
+                tableBody.appendChild(row);
+            });
+            
+            // Hide loading indicator and show table
+            document.getElementById('loading-indicator').classList.add('hidden');
+            document.getElementById('psi-table').classList.remove('hidden');
+        }
+
+        // Add event listener to refresh button
+        document.getElementById('refresh-btn').addEventListener('click', fetchPSIData);
+
+        // Fetch data on page load
+        window.addEventListener('load', fetchPSIData);
+    </script>
+</body>
+</html>
